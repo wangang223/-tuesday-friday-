@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: tuesday-friday
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: false

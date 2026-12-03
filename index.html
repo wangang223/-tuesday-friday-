@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#242927" />
+    <title>Tuesday, Friday</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23242927'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial,sans-serif' font-size='25' font-weight='700' fill='%2355d8b1'%3ETF%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="gameCanvas" aria-label="3D 水泥地足球比赛场景"></canvas>
+
+      <div class="hud" id="hud">
+        <header class="topbar">
+          <div class="brand-block">
+            <div class="brand-mark">TF</div>
+            <div>
+              <p class="eyebrow">DONGFANG LIKE</p>
+              <h1>Tuesday, Friday</h1>
+            </div>
+          </div>
+
+          <div class="scoreboard" aria-live="polite">
+            <div class="team home-team">
+              <span class="team-dot"></span>
+              <span>A队</span>
+            </div>
+            <strong id="homeScore">0</strong>
+            <div class="clock-wrap">
+              <span id="clock">03:00</span>
+              <small>课堂时间</small>
+            </div>
+            <strong id="awayScore">0</strong>
+            <div class="team away-team">
+              <span>B队</span>
+              <span class="team-dot"></span>
+            </div>
+            <div class="scoreboard-meta">
+              <span id="seriesScore">大比分 A 0 : 0 B</span>
+              <span id="smallMatchLabel">第 1 局 · 先胜 4 局</span>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <div class="connection-badge" id="connectionBadge" hidden>
+              <span class="connection-dot"></span>
+              <span id="connectionText">联机中</span>
+            </div>
+            <button class="icon-button" id="soundButton" type="button" aria-label="关闭声音">
+              <svg class="icon icon-volume" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a5 5 0 0 1 0 14.14"></path>
+              </svg>
+              <svg class="icon icon-muted" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
+                <line x1="22" x2="16" y1="9" y2="15"></line>
+                <line x1="16" x2="22" y1="9" y2="15"></line>
+              </svg>
+            </button>
+            <button class="icon-button" id="pauseButton" type="button" aria-label="暂停比赛">
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect width="4" height="16" x="6" y="4" rx="1"></rect>
+                <rect width="4" height="16" x="14" y="4" rx="1"></rect>
+              </svg>
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 3 14 9-14 9V3Z"></path>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="radar-shell">
+          <div class="radar-label">
+            <span>场上位置</span>
+            <span class="live-dot"></span>
+          </div>
+          <canvas id="radar" width="240" height="150" aria-label="球场雷达"></canvas>
+        </div>
+
+        <div class="notification" id="notification"></div>
+
+        <div class="controls-hint">
+          <div class="control-group">
+            <div class="key-cluster">
+              <kbd>W</kbd>
+              <span class="key-row"><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>
+            </div>
+            <span>移动</span>
+          </div>
+          <div class="control-group">
+            <kbd class="wide-key">Shift</kbd>
+            <span>冲刺</span>
+          </div>
+          <div class="control-group">
+            <kbd class="wide-key">空格</kbd>
+            <span>射门 / 抢断</span>
+          </div>
+          <div class="control-group">
+            <kbd>E</kbd>
+            <span>传球</span>
+          </div>
+        </div>
+
+        <div class="stamina-shell" aria-label="体力">
+          <span>体力</span>
+          <div class="stamina-track">
+            <div class="stamina-fill" id="staminaFill"></div>
+          </div>
+        </div>
+
+        <div class="shoot-power-shell" id="shootPowerShell" aria-label="射门力量">
+          <span id="shootPowerLabel">射门力量</span>
+          <div class="shoot-power-track">
+            <div class="shoot-power-fill" id="shootPowerFill"></div>
+          </div>
+        </div>
+
+        <div class="teacher-badge" id="teacherBadge" hidden>
+          <span>德育老师</span>
+          <strong id="teacherBadgeText">持球方本局判负</strong>
+        </div>
+
+        <div class="discipline-shell" id="disciplineShell" hidden></div>
+
+        <div class="mobile-controls" aria-hidden="true">
+          <div class="joystick" id="joystick">
+            <div class="joystick-ring"></div>
+            <div class="joystick-knob" id="joystickKnob"></div>
+          </div>
+          <div class="action-cluster">
+            <button class="action-button pass-action" id="passTouch" type="button">
+              <span>传</span>
+            </button>
+            <button class="action-button shoot-action" id="shootTouch" type="button">
+              <span>射</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section class="screen start-screen" id="startScreen" aria-label="开始比赛">
+        <div class="lobby-scroll">
+          <header class="lobby-header">
+            <div class="lobby-title">
+              <p class="kicker">4V4 CEMENT COURT · 8 PLAYERS · AI FILL</p>
+              <h2>Tuesday,<br /><em>Friday</em></h2>
+            </div>
+            <div class="author-stamp">
+              <span>AUTHOR</span>
+              <strong>DONGFANG LIKE</strong>
+              <small>上课铃响，水泥地开球。</small>
+            </div>
+          </header>
+
+          <div class="lobby-grid">
+            <div class="lobby-main">
+              <div class="identity-strip">
+                <label class="character-field" for="characterSelect">
+                  <span>我是谁</span>
+                  <select id="characterSelect" aria-label="选择角色">
+                    <option value="wpy">wpy</option>
+                    <option value="ldl">ldl</option>
+                    <option value="fxt">fxt</option>
+                    <option value="fk">fk</option>
+                    <option value="wtr">wtr</option>
+                    <option value="qty">qty</option>
+                    <option value="cyj">cyj</option>
+                    <option value="wyz">wyz</option>
+                    <option value="chr">chr</option>
+                    <option value="qym">qym</option>
+                    <option value="zhc">zhc</option>
+                    <option value="lyc">lyc</option>
+                    <option value="游客">游客</option>
+                  </select>
+                </label>
+                <p id="identityHint">角色不能重复，服务器会自动分配空闲角色。</p>
+              </div>
+              <div class="character-stats" id="characterStats" aria-label="角色能力值"></div>
+
+              <div class="mode-switch" role="group" aria-label="比赛模式">
+                <button class="mode-button is-active" id="soloModeButton" type="button">
+                  单人练习
+                </button>
+                <button class="mode-button" id="onlineModeButton" type="button">
+                  8 人联机
+                </button>
+              </div>
+
+              <div id="soloLobby">
+                <button class="primary-button" id="startButton" type="button">
+                  <span>开始 4 对 4</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h14"></path>
+                    <path d="m13 6 6 6-6 6"></path>
+                  </svg>
+                </button>
+                <div class="match-meta">
+                  <span>4 对 4</span>
+                  <span>每局 3 分钟</span>
+                  <span>七局四胜</span>
+                  <span>7 名 AI 补位</span>
+                </div>
+              </div>
+
+              <div class="online-lobby" id="onlineLobby" hidden>
+                <div class="lobby-entry" id="networkEntry">
+                  <button class="primary-button room-create" id="createRoomButton" type="button">
+                    <span>创建房间</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 5v14"></path>
+                      <path d="M5 12h14"></path>
+                    </svg>
+                  </button>
+                  <div class="join-row">
+                    <label class="room-code-field">
+                      <span>房间号</span>
+                      <input
+                        id="roomCodeInput"
+                        type="text"
+                        maxlength="6"
+                        inputmode="text"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="例如 AB12"
+                        aria-label="房间号"
+                      />
+                    </label>
+                    <button class="secondary-button" id="joinRoomButton" type="button">
+                      加入
+                    </button>
+                  </div>
+                  <p class="network-hint" id="networkHint">
+                    最多 8 名真人，4 对 4。人不够时，空位自动由 AI 接管。
+                  </p>
+                </div>
+
+                <div class="room-panel" id="roomPanel" hidden>
+                  <div class="room-code-row">
+                    <div>
+                      <span class="room-caption">房间号</span>
+                      <strong id="roomCode">----</strong>
+                    </div>
+                    <div class="room-summary">
+                      <span id="playerCount">1 / 8</span>
+                      <small id="roomTeam">你在A队</small>
+                    </div>
+                    <button class="copy-button" id="copyInviteButton" type="button">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                        <path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"></path>
+                      </svg>
+                      <span>复制邀请</span>
+                    </button>
+                  </div>
+
+                  <div class="room-status-line">
+                    <span class="status-pip"></span>
+                    <span id="roomMembers">等待其他同学加入</span>
+                    <strong id="roomRoleBadge">房主</strong>
+                  </div>
+
+                  <div class="roster-board">
+                    <section class="roster-team roster-home">
+                      <header>
+                        <span class="team-dot"></span>
+                        <h3>A队</h3>
+                        <small>HOME</small>
+                      </header>
+                      <div class="roster-list" id="rosterHome"></div>
+                    </section>
+                    <div class="roster-divider">
+                      <span>VS</span>
+                    </div>
+                    <section class="roster-team roster-away">
+                      <header>
+                        <span class="team-dot"></span>
+                        <h3>B队</h3>
+                        <small>AWAY</small>
+                      </header>
+                      <div class="roster-list" id="rosterAway"></div>
+                    </section>
+                  </div>
+
+                  <div class="room-actions">
+                    <button class="ready-button" id="readyButton" type="button">
+                      <span id="readyLabel">准备</span>
+                    </button>
+                    <button class="primary-button" id="hostStartButton" type="button" hidden>
+                      <span>开始比赛</span>
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12h14"></path>
+                        <path d="m13 6 6 6-6 6"></path>
+                      </svg>
+                    </button>
+                    <button class="text-button leave-room" id="leaveRoomButton" type="button">
+                      离开房间
+                    </button>
+                  </div>
+                  <p class="network-hint" id="networkHintRoom">房主可以先开始，缺席的位置会交给 AI。</p>
+                </div>
+              </div>
+            </div>
+
+            <aside class="lobby-guide" aria-label="联机说明">
+              <p class="eyebrow">THIS IS TUESDAY, FRIDAY</p>
+              <h3>水泥地的<br />下课足球</h3>
+              <ol>
+                <li><span>01</span>房主创建房间，选好角色。</li>
+                <li><span>02</span>把房间链接发给同学加入。</li>
+                <li><span>03</span>不满 8 人，AI 自动补位。</li>
+              </ol>
+              <p class="guide-note">
+                按住射门蓄力。射门太猛会把球踢出围墙，谁踢飞的，谁就会被场上其他人围住。
+              </p>
+            </aside>
+          </div>
+
+          <div class="start-stats">
+            <div><strong>08</strong><span>最大真人席位</span></div>
+            <div><strong>4V4</strong><span>A队对B队</span></div>
+            <div><strong>AI</strong><span>空位自动补足</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen choice-screen hidden" id="prematchScreen" aria-label="门将选择">
+        <div class="choice-panel">
+          <header class="choice-header">
+            <div>
+              <p class="eyebrow">NEXT LESSON</p>
+              <h2 id="prematchTitle">第 1 局门将选择</h2>
+            </div>
+            <div class="choice-countdown">
+              <span id="prematchTimer">08</span>
+              <small>秒后开球</small>
+            </div>
+          </header>
+
+          <div class="prematch-grid">
+            <section class="keeper-team keeper-team-home">
+              <header>
+                <span class="team-dot"></span>
+                <h3>A队</h3>
+                <small id="prematchHomeKeeper">随机分配</small>
+              </header>
+              <div class="keeper-choice-list" id="prematchHomeList"></div>
+            </section>
+            <div class="keeper-versus">VS</div>
+            <section class="keeper-team keeper-team-away">
+              <header>
+                <span class="team-dot"></span>
+                <h3>B队</h3>
+                <small id="prematchAwayKeeper">随机分配</small>
+              </header>
+              <div class="keeper-choice-list" id="prematchAwayList"></div>
+            </section>
+          </div>
+
+          <div class="keeper-actions">
+            <button class="primary-button" id="keeperYesButton" type="button">
+              我来守门
+            </button>
+            <button class="secondary-button" id="keeperNoButton" type="button">
+              我去场上
+            </button>
+          </div>
+          <p class="choice-status" id="prematchStatus">队内只有一人选择门将时直接生效，多人选择时随机选一人。</p>
+          <p class="teacher-warning" id="prematchTeacher">本局德育老师：等待安排</p>
+        </div>
+      </section>
+
+      <section class="screen choice-screen hidden" id="penaltyScreen" aria-label="点球大战">
+        <div class="choice-panel penalty-panel">
+          <header class="choice-header">
+            <div>
+              <p class="eyebrow">PENALTY LESSON</p>
+              <h2>点球大战</h2>
+            </div>
+            <strong class="penalty-round" id="penaltyRound">第 1 轮</strong>
+          </header>
+
+          <div class="penalty-scoreboard">
+            <div><span>A队</span><strong id="penaltyHomeScore">0</strong></div>
+            <span class="penalty-colon">:</span>
+            <div><span>B队</span><strong id="penaltyAwayScore">0</strong></div>
+          </div>
+
+          <p class="penalty-role" id="penaltyRole">A队射门 · B队扑救</p>
+          <div class="penalty-directions" role="group" aria-label="点球方向">
+            <button class="direction-button" type="button" data-penalty-direction="left">
+              <span>左</span>
+              <small>LEFT</small>
+            </button>
+            <button class="direction-button" type="button" data-penalty-direction="middle">
+              <span>中</span>
+              <small>MIDDLE</small>
+            </button>
+            <button class="direction-button" type="button" data-penalty-direction="right">
+              <span>右</span>
+              <small>RIGHT</small>
+            </button>
+          </div>
+          <p class="choice-status" id="penaltyStatus">双方各选一个方向，选定后不能更改。</p>
+        </div>
+      </section>
+
+      <section class="screen pause-screen hidden" id="pauseScreen" aria-label="比赛暂停">
+        <div class="compact-panel">
+          <p class="eyebrow">MATCH PAUSED</p>
+          <h2>比赛暂停</h2>
+          <p id="pauseCopy">喘口气，马上回来。</p>
+          <p class="network-panel-copy" id="pauseNetworkCopy" hidden></p>
+          <div class="panel-actions">
+            <button class="primary-button small" id="resumeButton" type="button">
+              <span>继续比赛</span>
+            </button>
+            <button class="text-button" id="restartFromPause" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              重新开始
+            </button>
+            <button class="text-button" id="leaveFromPause" type="button" hidden>
+              退出联机房间
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen end-screen hidden" id="endScreen" aria-label="比赛结束">
+        <div class="compact-panel result-panel">
+          <p class="eyebrow">FULL TIME</p>
+          <p class="result-kicker" id="resultKicker">下课铃</p>
+          <h2 id="resultTitle">平局收场</h2>
+          <div class="final-score">
+            <span>A队</span>
+            <strong id="finalHomeScore">0</strong>
+            <i>:</i>
+            <strong id="finalAwayScore">0</strong>
+            <span>B队</span>
+          </div>
+          <p id="resultCopy">下一场，继续分胜负。</p>
+          <button class="primary-button" id="replayButton" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span id="replayButtonLabel">再来一场</span>
+          </button>
+          <button class="text-button result-leave" id="leaveFromEnd" type="button" hidden>
+            返回联机大厅
+          </button>
+        </div>
+      </section>
+
+      <div class="goal-flash" id="goalFlash" aria-hidden="true">
+        <span>PAINTED GOAL</span>
+        <strong id="goalText">进球！</strong>
+      </div>
+
+      <div class="incident-banner" id="incidentBanner" aria-live="polite">
+        <span>球飞出去了</span>
+        <strong id="incidentText">踢飞的人被围住了</strong>
+      </div>
+
+      <div class="no-webgl" id="noWebgl" hidden>
+        <strong>当前浏览器无法启动 3D 场景</strong>
+        <span>请使用最新版 Edge、Chrome 或 Firefox 打开。</span>
+      </div>
+    </main>
+
+    <script src="src/gl.js"></script>
+    <script src="src/network.js"></script>
+    <script src="src/game.js"></script>
+  </body>
+</html>
