@@ -4845,10 +4845,10 @@ kbd.wide-key {
               <div class="agent-purchase-head">
                 <div>
                   <span class="agent-kicker">PAY TO UNLOCK / INCLUDES LDL</span>
-                  <h3 id="purchaseTitle">充值解锁球员</h3>
+                  <h3 id="purchaseTitle">充值解锁球员（暂未开放）</h3>
                   <p>
-                    支付宝扫码付款后，点击对应档位的解锁按钮。静态网页无法自动核验到账，
-                    请在付款备注里写登录名和档位；管理员核对后再处理异常订单。
+                    旧版“点击按钮直接解锁”的入口已关闭。当前静态网页无法安全核验支付宝到账，
+                    付款核验功能接入前请勿付款。
                   </p>
                 </div>
                 <div class="purchase-owned" id="purchaseOwnedCount">0 / 13</div>
@@ -4862,7 +4862,7 @@ kbd.wide-key {
                   />
                   <figcaption>
                     <span>支付宝付款码</span>
-                    <strong>扫码支付</strong>
+                    <strong>暂停收款</strong>
                   </figcaption>
                 </figure>
 
@@ -4874,7 +4874,7 @@ kbd.wide-key {
                     </div>
                     <p>从未拥有球员中随机解锁 1 人，奖池包含 ldl。</p>
                     <button class="secondary-button" id="purchaseRandomButton" type="button">
-                      确认付款并随机解锁
+                      付款核验接入后开放
                     </button>
                   </article>
 
@@ -4889,7 +4889,7 @@ kbd.wide-key {
                       <select id="purchaseSpecificCard" aria-label="选择指定解锁球员"></select>
                     </label>
                     <button class="secondary-button" id="purchaseSpecificButton" type="button">
-                      确认付款并解锁指定球员
+                      付款核验接入后开放
                     </button>
                   </article>
 
@@ -4900,7 +4900,7 @@ kbd.wide-key {
                     </div>
                     <p>一次解锁当前全部球员，包含有照片、无照片和 ldl。</p>
                     <button class="primary-button" id="purchaseAllButton" type="button">
-                      <span>确认付款并全部解锁</span>
+                      <span>付款核验接入后开放</span>
                       <svg viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M5 12h14"></path>
                         <path d="m13 6 6 6-6 6"></path>
@@ -4910,7 +4910,7 @@ kbd.wide-key {
                 </div>
               </div>
               <p class="purchase-status" id="purchaseStatus">
-                扫码付款后选择档位。解锁记录保存在当前浏览器的本地账号里。
+                旧版免费解锁的球员已统一回收，付款核验功能待接入。
               </p>
             </section>
 
@@ -6854,6 +6854,9 @@ safe-buffer/index.js:
   });
   const AGENT_ACCOUNT_KEY = "tuesday-friday-agent-accounts-v1";
   const AGENT_LOGIN_KEY = "tuesday-friday-agent-login-v1";
+  const AGENT_FREE_UNLOCK_REVOKED_KEY =
+    "tuesday-friday-free-unlock-revoked-v1";
+  const PURCHASE_VERIFICATION_READY = false;
   const AGENT_EXCLUSIVE_NAME = "dongfanglike";
   const AGENT_CARD_ORDER = [
     "wyz",
@@ -8068,8 +8071,21 @@ safe-buffer/index.js:
         }
         if (key === AGENT_EXCLUSIVE_NAME) account.displayName = "DongfangLike";
       }
+      if (localStorage.getItem(AGENT_FREE_UNLOCK_REVOKED_KEY) !== "1") {
+        for (const account of Object.values(accounts)) {
+          if (!account || typeof account !== "object") continue;
+          account.paidCards = [];
+          account.paidAll = false;
+          account.purchases = [];
+        }
+        localStorage.setItem(
+          AGENT_ACCOUNT_KEY,
+          JSON.stringify({ version: 3, accounts }),
+        );
+        localStorage.setItem(AGENT_FREE_UNLOCK_REVOKED_KEY, "1");
+      }
       return {
-        version: 2,
+        version: 3,
         accounts:
           accounts,
       };
@@ -8227,7 +8243,14 @@ safe-buffer/index.js:
       option.selected = true;
       fragment.append(option);
     } else {
-      if (!owned.includes(localCharacter)) localCharacter = owned[0];
+      if (!owned.includes(localCharacter)) {
+        localCharacter = owned[0];
+        try {
+          localStorage.setItem("tuesday-friday-character", localCharacter);
+        } catch {
+          // Ignore storage failures.
+        }
+      }
       for (const code of owned) {
         const option = document.createElement("option");
         option.value = code;
@@ -8526,30 +8549,41 @@ safe-buffer/index.js:
     }
 
     if (ui.purchaseRandomButton) {
-      ui.purchaseRandomButton.disabled = !available.length;
-      ui.purchaseRandomButton.textContent = available.length
-        ? "确认付款并随机解锁"
-        : "随机解锁已完成";
+      ui.purchaseRandomButton.disabled =
+        !PURCHASE_VERIFICATION_READY || !available.length;
+      ui.purchaseRandomButton.textContent = PURCHASE_VERIFICATION_READY
+        ? available.length
+          ? "确认付款并随机解锁"
+          : "随机解锁已完成"
+        : "付款核验接入后开放";
     }
     if (ui.purchaseSpecificButton) {
-      ui.purchaseSpecificButton.disabled = !available.length;
-      ui.purchaseSpecificButton.textContent = available.length
-        ? "确认付款并解锁指定球员"
-        : "指定解锁已完成";
+      ui.purchaseSpecificButton.disabled =
+        !PURCHASE_VERIFICATION_READY || !available.length;
+      ui.purchaseSpecificButton.textContent = PURCHASE_VERIFICATION_READY
+        ? available.length
+          ? "确认付款并解锁指定球员"
+          : "指定解锁已完成"
+        : "付款核验接入后开放";
     }
     if (ui.purchaseAllButton) {
-      ui.purchaseAllButton.disabled = !available.length;
+      ui.purchaseAllButton.disabled =
+        !PURCHASE_VERIFICATION_READY || !available.length;
       const label = ui.purchaseAllButton.querySelector("span");
       if (label) {
-        label.textContent = available.length
-          ? "确认付款并全部解锁"
-          : "全部解锁已完成";
+        label.textContent = PURCHASE_VERIFICATION_READY
+          ? available.length
+            ? "确认付款并全部解锁"
+            : "全部解锁已完成"
+          : "付款核验接入后开放";
       }
     }
     if (ui.purchaseStatus) {
       ui.purchaseStatus.textContent =
         purchaseNotice ||
-        `当前卡册 ${owned.size} / ${allCards.length} 人，三个档位都包含 ldl。`;
+        (PURCHASE_VERIFICATION_READY
+          ? `当前卡册 ${owned.size} / ${allCards.length} 人，三个档位都包含 ldl。`
+          : `当前卡册 ${owned.size} / ${allCards.length} 人。旧版免费解锁入口已关闭，付款核验功能待接入。`);
       ui.purchaseStatus.classList.remove("is-error", "is-success");
       if (purchaseNoticeTone) {
         ui.purchaseStatus.classList.add(`is-${purchaseNoticeTone}`);
@@ -8594,6 +8628,14 @@ safe-buffer/index.js:
   }
 
   function purchaseRandomCard() {
+    if (!PURCHASE_VERIFICATION_READY) {
+      setPurchaseNotice(
+        "旧版直接解锁入口已关闭。付款核验功能接入前，请勿仅凭此页面付款。",
+        "error",
+      );
+      renderAgentPanel();
+      return;
+    }
     const account = currentAgentAccount();
     if (!account) return;
     const owned = new Set(ownedCardsForAccount(account));
@@ -8617,6 +8659,14 @@ safe-buffer/index.js:
   }
 
   function purchaseSpecificCard() {
+    if (!PURCHASE_VERIFICATION_READY) {
+      setPurchaseNotice(
+        "旧版直接解锁入口已关闭。付款核验功能接入前，请勿仅凭此页面付款。",
+        "error",
+      );
+      renderAgentPanel();
+      return;
+    }
     const account = currentAgentAccount();
     if (!account) return;
     const code = ui.purchaseSpecificCard?.value;
@@ -8643,6 +8693,14 @@ safe-buffer/index.js:
   }
 
   function purchaseAllCards() {
+    if (!PURCHASE_VERIFICATION_READY) {
+      setPurchaseNotice(
+        "旧版直接解锁入口已关闭。付款核验功能接入前，请勿仅凭此页面付款。",
+        "error",
+      );
+      renderAgentPanel();
+      return;
+    }
     const account = currentAgentAccount();
     if (!account) return;
     const owned = new Set(ownedCardsForAccount(account));
